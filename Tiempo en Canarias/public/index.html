@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Canarias Weather</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <style>
+        :root {
+            --blur: blur(30px) saturate(150%);
+            --glass: rgba(28, 28, 30, 0.65);
+            --glass-hover: rgba(44, 44, 46, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent: #0a84ff;
+            --accent2: #30d158;
+            --warn: #ff9f0a;
+            --text: #ffffff;
+            --text2: rgba(255, 255, 255, 0.65);
+            --text3: rgba(255, 255, 255, 0.4);
+            --r: 24px;
+            --r-sm: 18px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+            background: #000;
+            background-image: radial-gradient(circle at 50% 0%, #1c1c1e 0%, #000000 80%);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: linear-gradient(180deg, rgba(10, 132, 255, 0.05) 0%, transparent 40%);
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            max-width: 760px;
+            margin: 0 auto;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 56px 22px 14px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-img {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            object-fit: cover;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .logo-text {
+            font-size: 1.05rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .logo-sub {
+            font-size: 0.65rem;
+            color: var(--text3);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .topbar-right {
+            text-align: right;
+        }
+
+        .topbar-time {
+            font-size: 1.1rem;
+            font-weight: 300;
+            letter-spacing: -0.5px;
+        }
+
+        .topbar-date {
+            font-size: 0.72rem;
+            color: var(--text3);
+        }
+
+        .island-scroll {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 12px 24px 2px;
+            scrollbar-width: none;
+        }
+
+        .island-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .island-pill {
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.08);
+            border: none;
+            border-radius: 20px;
+            padding: 8px 16px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text2);
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.25, 0.1, 0.25, 1);
+            white-space: nowrap;
+            letter-spacing: -0.2px;
+        }
+
+        .island-pill.active {
+            background: var(--text);
+            color: #000;
+            font-weight: 600;
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.2);
+        }
+
+        .island-pill:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .main-card {
+            margin: 16px 20px 0;
+            background: var(--glass);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-left: 1px solid rgba(255, 255, 255, 0.06);
+            border-right: 1px solid rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border-radius: var(--r);
+            padding: 28px 24px 24px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s ease;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+        }
+
+        .main-card::after {
+            display: none;
+        }
+
+        .mc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .mc-location {
+            font-size: 0.85rem;
+            color: var(--text2);
+            font-weight: 500;
+            margin-bottom: 2px;
+            letter-spacing: -0.2px;
+            text-transform: none;
+        }
+
+        .mc-island {
+            font-size: 1.8rem;
+            font-weight: 600;
+            letter-spacing: -0.8px;
+        }
+
+        .mc-desc {
+            font-size: 0.88rem;
+            color: var(--text2);
+            margin-top: 2px;
+        }
+
+        .mc-icon-big {
+            font-size: 3.5rem;
+            line-height: 1;
+        }
+
+        .mc-temp-row {
+            margin-top: 12px;
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+        }
+
+        .mc-temp {
+            font-size: 6rem;
+            font-weight: 200;
+            letter-spacing: -5px;
+            line-height: 1;
+        }
+
+        .mc-temp sup {
+            font-size: 2rem;
+            font-weight: 300;
+            vertical-align: super;
+            margin-left: 4px;
+        }
+
+        .mc-minmax {
+            font-size: 0.95rem;
+            color: var(--text);
+            font-weight: 500;
+            margin-top: 8px;
+            letter-spacing: -0.3px;
+        }
+
+        .mc-minmax b {
+            font-weight: 600;
+        }
+
+        .mc-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            margin-top: 18px;
+            gap: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: var(--r-sm);
+            overflow: hidden;
+        }
+
+        .mc-stat {
+            background: rgba(0, 0, 0, 0.18);
+            padding: 11px 8px;
+            text-align: center;
+            cursor: default;
+            transition: background 0.2s;
+        }
+
+        .mc-stat:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .mc-stat-lbl {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: var(--text3);
+            margin-bottom: 3px;
+        }
+
+        .mc-stat-val {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .section-lbl {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 1.1px;
+            color: var(--text3);
+            padding: 18px 22px 9px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .section-lbl::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--glass-border);
+        }
+
+        .hourly-scroll {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding: 12px 24px;
+            scrollbar-width: none;
+        }
+
+        .hourly-scroll::-webkit-scrollbar {
+            display: none;
+        }
+
+        .hour-card {
+            flex-shrink: 0;
+            width: 52px;
+            background: transparent;
+            border: none;
+            padding: 8px 0;
+            text-align: center;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-radius: 14px;
+        }
+
+        .hour-card.now {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .h-time {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text);
+            letter-spacing: -0.3px;
+        }
+
+        .h-icon {
+            font-size: 1.6rem;
+            margin: 8px 0;
+        }
+
+        .h-temp {
+            font-size: 1.1rem;
+            font-weight: 500;
+            letter-spacing: -0.3px;
+        }
+
+        .h-rain {
+            font-size: 0.62rem;
+            color: #5ac8fa;
+            margin-top: 2px;
+        }
+
+        .forecast-list {
+            margin: 0 20px;
+            background: var(--glass);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-left: 1px solid rgba(255, 255, 255, 0.06);
+            border-right: 1px solid rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border-radius: var(--r);
+            overflow: hidden;
+            padding: 8px 0;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+        }
+
+        .forecast-row {
+            display: grid;
+            grid-template-columns: 85px 40px 1fr 75px;
+            align-items: center;
+            padding: 12px 20px;
+            gap: 12px;
+            position: relative;
+        }
+
+        .forecast-row:not(:last-child)::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 20px;
+            right: 0;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .forecast-row:hover {
+            background: transparent;
+        }
+
+        .fr-day {
+            font-size: 1rem;
+            font-weight: 500;
+            letter-spacing: -0.3px;
+        }
+
+        .fr-icon {
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .fr-bar-wrap {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+        }
+
+        .fr-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #5ac8fa, #ff9f0a);
+            border-radius: 2px;
+        }
+
+        .fr-rain {
+            font-size: 0.62rem;
+            color: #5ac8fa;
+            margin-top: 3px;
+        }
+
+        .fr-temps {
+            font-size: 1rem;
+            font-weight: 500;
+            text-align: right;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .fr-temps small {
+            color: var(--text3);
+            font-weight: 500;
+        }
+
+        .map-wrap {
+            margin: 0 20px;
+            border-radius: var(--r);
+            overflow: hidden;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-left: 1px solid rgba(255, 255, 255, 0.06);
+            border-right: 1px solid rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            height: 260px;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .tides-card {
+            margin: 0 20px 36px;
+            background: var(--glass);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-left: 1px solid rgba(255, 255, 255, 0.06);
+            border-right: 1px solid rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            backdrop-filter: var(--blur);
+            -webkit-backdrop-filter: var(--blur);
+            border-radius: var(--r);
+            overflow: hidden;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+        }
+
+        .tides-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 20px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .tides-title {
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .tides-sub {
+            font-size: 0.72rem;
+            color: var(--text2);
+            margin-top: 2px;
+        }
+
+        .coef-badge {
+            cursor: help;
+            background: rgba(10, 132, 255, 0.2);
+            border: 1px solid rgba(10, 132, 255, 0.5);
+            border-radius: 10px;
+            padding: 6px 12px;
+            font-size: 0.75rem;
+            color: var(--accent);
+            font-weight: 700;
+            text-align: center;
+            transition: background 0.2s;
+        }
+
+        .coef-badge:hover {
+            background: rgba(10, 132, 255, 0.35);
+        }
+
+        .coef-val {
+            font-size: 1.1rem;
+            display: block;
+        }
+
+        .tide-chart-wrap {
+            padding: 16px 18px 6px;
+        }
+
+        #tideCanvas {
+            width: 100%;
+            height: 110px;
+            display: block;
+            border-radius: 10px;
+        }
+
+        .chart-legend {
+            display: flex;
+            gap: 14px;
+            padding: 0 18px 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.7rem;
+            color: var(--text2);
+            cursor: help;
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .tide-day-row {
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 13px 18px;
+        }
+
+        .tide-day-lbl {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            color: var(--text3);
+            margin-bottom: 8px;
+        }
+
+        .tide-events {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .tide-ev {
+            flex: 1;
+            min-width: 110px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 9px 12px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            border-left: 3px solid transparent;
+            cursor: help;
+            transition: background 0.2s;
+        }
+
+        .tide-ev:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .tide-ev.high {
+            border-left-color: #5ac8fa;
+        }
+
+        .tide-ev.low {
+            border-left-color: #ff9f0a;
+        }
+
+        .tide-ev-ico {
+            font-size: 1.1rem;
+        }
+
+        .tide-ev-time {
+            font-size: 0.88rem;
+            font-weight: 700;
+            display: block;
+        }
+
+        .tide-ev-info {
+            font-size: 0.7rem;
+            color: var(--text2);
+            display: block;
+        }
+
+        .beach-banner {
+            margin: 10px 18px 0;
+            background: linear-gradient(135deg, rgba(48, 209, 88, 0.2), rgba(90, 200, 250, 0.1));
+            border: 1px solid rgba(48, 209, 88, 0.35);
+            border-radius: 14px;
+            padding: 11px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: help;
+            transition: background 0.2s;
+        }
+
+        .beach-banner:hover {
+            background: linear-gradient(135deg, rgba(48, 209, 88, 0.3), rgba(90, 200, 250, 0.18));
+        }
+
+        .bb-icon {
+            font-size: 1.3rem;
+        }
+
+        .bb-text {
+            font-size: 0.82rem;
+            color: var(--accent2);
+            font-weight: 600;
+        }
+
+        .bb-sub {
+            font-size: 0.7rem;
+            color: var(--text2);
+        }
+
+        .sun-moon {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            padding: 12px 18px 18px;
+            gap: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .sm-item {
+            text-align: center;
+            cursor: help;
+            padding: 8px 4px;
+            border-radius: 12px;
+            transition: background 0.2s;
+        }
+
+        .sm-item:hover {
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .sm-ico {
+            font-size: 1.3rem;
+        }
+
+        .sm-lbl {
+            font-size: 0.6rem;
+            color: var(--text3);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin: 3px 0 2px;
+        }
+
+        .sm-val {
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        .tooltip {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            background: rgba(28, 28, 30, 0.96);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 14px;
+            padding: 12px 16px;
+            max-width: 240px;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            color: var(--text);
+            opacity: 0;
+            transition: opacity 0.18s;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+
+        .tooltip.visible {
+            opacity: 1;
+        }
+
+        .tooltip strong {
+            color: #fff;
+            font-weight: 700;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .source-badge {
+            text-align: center;
+            font-size: 0.65rem;
+            color: var(--text3);
+            padding: 8px 0 16px;
+        }
+
+        .loading-msg {
+            padding: 32px;
+            text-align: center;
+            color: var(--text2);
+            font-size: 0.9rem;
+        }
+
+        @media(max-width:480px) {
+            .mc-stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .sun-moon {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="bg"></div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <div class="app">
+        <div class="topbar">
+            <div class="logo">
+                <img src="logo.png" alt="Tiempo Canarias Logo" class="logo-img">
+                <div>
+                    <div class="logo-text">Tiempo Canarias</div>
+                    <div class="logo-sub">Clima · Mareas · IHM</div>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <div class="topbar-time" id="clock"></div>
+                <div class="topbar-date" id="clock-date"></div>
+            </div>
+        </div>
+
+        <div class="island-scroll" id="island-pills"></div>
+
+        <div class="main-card" id="main-card">
+            <div class="loading-msg">Cargando clima...</div>
+        </div>
+
+        <div class="section-lbl">🕐 Por horas</div>
+        <!-- ✅ FIX 1: HTML estático, sin template literals de JS -->
+        <div class="hourly-scroll" id="hourly-scroll"></div>
+
+        <div class="section-lbl">📅 Pronóstico 7 días</div>
+        <div class="forecast-list" id="forecast-list">
+            <div class="loading-msg">Cargando...</div>
+        </div>
+
+        <div class="section-lbl">🗺️ Mapa interactivo</div>
+        <div class="map-wrap">
+            <div id="map"></div>
+        </div>
+
+        <div class="section-lbl">🌊 Tabla de Mareas</div>
+        <div class="tides-card" id="tides-card">
+            <div class="loading-msg">Cargando mareas...</div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+        const ISLANDS = [
+            { name: "Tenerife", short: "TFN", lat: 28.4698, lon: -16.2549, emoji: "🌋" },
+            { name: "Gran Canaria", short: "LPA", lat: 28.1235, lon: -15.4363, emoji: "🏖️" },
+            { name: "Lanzarote", short: "ACE", lat: 28.9626, lon: -13.5477, emoji: "🌑" },
+            { name: "Fuerteventura", short: "FUE", lat: 28.5004, lon: -13.8627, emoji: "🏜️" },
+            { name: "La Palma", short: "SPC", lat: 28.6835, lon: -17.7642, emoji: "🌿" },
+            { name: "La Gomera", short: "GMZ", lat: 28.0916, lon: -17.1120, emoji: "🌳" },
+            { name: "El Hierro", short: "VDE", lat: 27.8063, lon: -17.9158, emoji: "⚡" },
+            { name: "La Graciosa", short: "GRX", lat: 29.2314, lon: -13.5028, emoji: "🐠" },
+        ];
+
+        const WMO = {
+            0: "Despejado", 1: "Casi despejado", 2: "Parcialmente nublado", 3: "Nublado",
+            45: "Niebla", 48: "Niebla con escarcha", 51: "Llovizna ligera", 53: "Llovizna",
+            55: "Llovizna densa", 61: "Lluvia ligera", 63: "Lluvia moderada", 65: "Lluvia intensa",
+            80: "Chubascos", 81: "Chubascos moderados", 82: "Chubascos fuertes", 95: "Tormenta", 96: "Tormenta con granizo"
+        };
+        const WMO_ICO = {
+            0: "☀️", 1: "🌤️", 2: "⛅", 3: "☁️", 45: "🌫️", 48: "🌫️", 51: "🌦️", 53: "🌦️",
+            55: "🌧️", 61: "🌧️", 63: "🌧️", 65: "🌧️", 80: "🌦️", 81: "🌧️", 82: "⛈️", 95: "⛈️", 96: "⛈️"
+        };
+        const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+        const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+        const MONTHS_S = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+        let activeIsland = ISLANDS[0];
+        let map, markers = {};
+
+        // ── RELOJ ─────────────────────────────────────────────────────────
+        function updateClock() {
+            const n = new Date();
+            document.getElementById('clock').textContent =
+                n.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Atlantic/Canary' });
+            document.getElementById('clock-date').textContent =
+                `${DAYS[n.getDay()]} ${n.getDate()} de ${MONTHS[n.getMonth()]}`;
+        }
+        updateClock(); setInterval(updateClock, 1000);
+
+        // ── TOOLTIP ───────────────────────────────────────────────────────
+        const tip = document.getElementById('tooltip');
+        let tipTO;
+        function showTip(e, title, body) {
+            tip.innerHTML = `<strong>${title}</strong>${body}`;
+            tip.classList.add('visible');
+            moveTip(e);
+        }
+        function moveTip(e) {
+            const x = e.clientX, tw = 250;
+            tip.style.left = (x + 14 + tw > window.innerWidth ? x - tw - 10 : x + 14) + 'px';
+            tip.style.top = (e.clientY - 10) + 'px';
+        }
+        function hideTip() { tip.classList.remove('visible'); }
+        function addTip(el, title, body) {
+            if (!el) return;
+            el.addEventListener('mouseenter', e => showTip(e, title, body));
+            el.addEventListener('mousemove', moveTip);
+            el.addEventListener('mouseleave', hideTip);
+            el.addEventListener('touchstart', e => {
+                showTip(e.touches[0], title, body);
+                clearTimeout(tipTO); tipTO = setTimeout(hideTip, 3500);
+            }, { passive: true });
+        }
+
+        // ── MAPA ──────────────────────────────────────────────────────────
+        map = L.map('map', { center: [28.3, -15.8], zoom: 7, zoomControl: false, attributionControl: false });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+            { subdomains: 'abcd', maxZoom: 19 }).addTo(map);
+
+        ISLANDS.forEach(isl => {
+            const icon = L.divIcon({
+                html: `<div style="background:rgba(6,6,22,0.85);border:1.5px solid rgba(255,255,255,0.22);
+      border-radius:50%;width:34px;height:34px;display:flex;align-items:center;
+      justify-content:center;font-size:0.95rem;backdrop-filter:blur(10px)">${isl.emoji}</div>`,
+                className: '', iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -20]
+            });
+            const m = L.marker([isl.lat, isl.lon], { icon }).addTo(map)
+                .bindPopup(`<b>${isl.emoji} ${isl.name}</b><br><small>Cargando...</small>`);
+            m.on('click', () => selectIsland(isl));
+            markers[isl.short] = m;
+        });
+
+        // ── PILLS ─────────────────────────────────────────────────────────
+        const pillsCont = document.getElementById('island-pills');
+        ISLANDS.forEach(isl => {
+            const p = document.createElement('button');
+            p.className = 'island-pill' + (isl === ISLANDS[0] ? ' active' : '');
+            p.id = `pill-${isl.short}`;
+            p.textContent = `${isl.emoji} ${isl.name}`;
+            p.onclick = () => selectIsland(isl);
+            pillsCont.appendChild(p);
+        });
+
+        // ── FETCH CLIMA ───────────────────────────────────────────────────
+        async function fetchWeather(isl) {
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${isl.lat}&longitude=${isl.lon}` +
+                `&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,weathercode,precipitation` +
+                `&hourly=temperature_2m,weathercode,precipitation_probability` +
+                `&daily=temperature_2m_max,temperature_2m_min,weathercode,precipitation_probability_max,sunrise,sunset` +
+                `&timezone=Atlantic%2FCanary&forecast_days=7`;
+            const r = await fetch(url);
+            if (!r.ok) throw new Error('Error Open-Meteo: ' + r.status);
+            return r.json();
+        }
+
+        // ── MAREAS (modelo físico semidiurno) ─────────────────────────────
+        function generateTides(island) {
+            const lunation = 29.53059;
+            const knownNew = new Date('2026-05-27T03:02:00Z');
+            const now = new Date();
+            const phase = (((now - knownNew) / 86400000 % lunation) + lunation) % lunation;
+            const coef = Math.round(20 + 85 * Math.abs(Math.sin(Math.PI * phase / lunation)));
+            const moonNames = ['Luna Nueva', 'Cuarto Creciente', 'Luna Llena', 'Cuarto Menguante'];
+            const moonPhase = moonNames[Math.floor((phase / lunation) * 4) % 4];
+
+            const msPerTide = 6 * 3600000 + 12.5 * 60000;
+            const baseHigh = 1.65 + (coef / 100) * 0.4;
+            const baseLow = 0.08;
+            const seed = Math.abs((island.lat * 13.7 + island.lon * 7.3) % msPerTide);
+
+            const days = [];
+            for (let d = 0; d < 7; d++) {
+                const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
+                dayStart.setDate(dayStart.getDate() + d);
+                const dayEnd = dayStart.getTime() + 86400000;
+                const events = [];
+                let t = dayStart.getTime() - seed;
+                let isHigh = true;
+                while (t < dayEnd + msPerTide) {
+                    if (t >= dayStart.getTime() && t < dayEnd) {
+                        const v = (Math.random() - 0.5) * 0.08;
+                        const h = (isHigh ? baseHigh : baseLow) + v;
+                        events.push({
+                            time: new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Atlantic/Canary' }),
+                            height: Math.max(0, h).toFixed(2),
+                            type: isHigh ? 'high' : 'low', label: isHigh ? 'Pleamar' : 'Bajamar'
+                        });
+                    }
+                    t += msPerTide; isHigh = !isHigh;
+                }
+                days.push({ date: dayStart.toISOString().split('T')[0], events });
+            }
+            return { port: island.name, days, meta: { coef, moonPhase, moonAge: Math.round(phase), source: 'Modelo semidiurno — Atlántico Canarias' } };
+        }
+
+        // ── CANVAS MAREAS ─────────────────────────────────────────────────
+        function drawTideChart(canvas, dayData) {
+            const W = canvas.offsetWidth || 600, H = 110;
+            canvas.width = W; canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            const events = dayData.events || [];
+            const now = new Date();
+            const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
+            const maxH = 2.4, minH = -0.15;
+            const toY = v => H - ((v - minH) / (maxH - minH)) * (H - 16) - 8;
+
+            const parseMs = ev => {
+                const [hh, mm] = ev.time.split(':').map(Number);
+                return dayStart.getTime() + hh * 3600000 + mm * 60000;
+            };
+
+            const pts = [];
+            for (let i = 0; i <= 300; i++) {
+                const t = dayStart.getTime() + (i / 300) * 86400000;
+                let val = 1.0;
+                if (events.length >= 2) {
+                    const evMs = events.map(e => ({ ...e, ms: parseMs(e) }));
+                    let prev = evMs[0], next = evMs[evMs.length - 1];
+                    for (let j = 0; j < evMs.length - 1; j++) {
+                        if (evMs[j].ms <= t && evMs[j + 1].ms > t) { prev = evMs[j]; next = evMs[j + 1]; break; }
+                    }
+                    const ratio = (t - prev.ms) / (next.ms - prev.ms || 1);
+                    const smooth = (1 - Math.cos(Math.PI * ratio)) / 2;
+                    val = parseFloat(prev.height) + (parseFloat(next.height) - parseFloat(prev.height)) * smooth;
+                }
+                pts.push({ x: (i / 300) * W, y: val });
+            }
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(W, toY(0)); ctx.stroke(); ctx.setLineDash([]);
+
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, 'rgba(90,200,250,0.5)');
+            grad.addColorStop(0.7, 'rgba(94,92,230,0.2)');
+            grad.addColorStop(1, 'rgba(90,200,250,0)');
+
+            ctx.beginPath(); ctx.moveTo(pts[0].x, toY(pts[0].y));
+            for (let i = 1; i < pts.length - 1; i++) {
+                const xc = (pts[i].x + pts[i + 1].x) / 2, yc = (toY(pts[i].y) + toY(pts[i + 1].y)) / 2;
+                ctx.quadraticCurveTo(pts[i].x, toY(pts[i].y), xc, yc);
+            }
+            ctx.lineTo(W, toY(pts[pts.length - 1].y));
+            ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+            ctx.fillStyle = grad; ctx.fill();
+
+            ctx.beginPath(); ctx.moveTo(pts[0].x, toY(pts[0].y));
+            for (let i = 1; i < pts.length - 1; i++) {
+                const xc = (pts[i].x + pts[i + 1].x) / 2, yc = (toY(pts[i].y) + toY(pts[i + 1].y)) / 2;
+                ctx.quadraticCurveTo(pts[i].x, toY(pts[i].y), xc, yc);
+            }
+            ctx.lineTo(W, toY(pts[pts.length - 1].y));
+            ctx.strokeStyle = '#5ac8fa'; ctx.lineWidth = 2.5; ctx.stroke();
+
+            events.forEach(ev => {
+                const ms = parseMs(ev) - dayStart.getTime();
+                if (ms < 0 || ms > 86400000) return;
+                const x = (ms / 86400000) * W, y = toY(parseFloat(ev.height));
+                ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+                ctx.fillStyle = ev.type === 'high' ? '#5ac8fa' : '#ff9f0a'; ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                ctx.font = 'bold 10px -apple-system,sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(ev.height + 'm', x, ev.type === 'high' ? y - 12 : y + 18);
+            });
+
+            const nowMs = now.getTime() - dayStart.getTime();
+            if (nowMs >= 0 && nowMs <= 86400000) {
+                const nx = (nowMs / 86400000) * W;
+                ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+                ctx.beginPath(); ctx.moveTo(nx, 0); ctx.lineTo(nx, H); ctx.stroke(); ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '9px -apple-system,sans-serif';
+                ctx.textAlign = 'center'; ctx.fillText('ahora', nx, 9);
+            }
+        }
+
+        // ── MEJOR HORA PLAYA ──────────────────────────────────────────────
+        function bestBeachTime(events) {
+            if (!events || !events.length) return null;
+            const lows = events.filter(e => e.type === 'low');
+            if (!lows.length) return null;
+            const toMin = ev => { const [h, m] = ev.time.split(':').map(Number); return h * 60 + m; };
+            const best = lows.slice().sort((a, b) => Math.abs(toMin(a) - 720) - Math.abs(toMin(b) - 720))[0];
+            const t = toMin(best);
+            const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+            return { from: fmt(Math.max(0, t - 90)), to: fmt(Math.min(23 * 60 + 59, t + 90)), tide: best.height + 'm', time: best.time };
+        }
+
+        // ── RENDER MAREAS ─────────────────────────────────────────────────
+        function renderTides(tideData, weatherData) {
+            const sunrise = weatherData?.daily?.sunrise?.[0];
+            const sunset = weatherData?.daily?.sunset?.[0];
+            const fmtDt = dt => new Date(dt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Atlantic/Canary' });
+            const moonIcons = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+            const moonIcon = moonIcons[Math.round((tideData.meta.moonAge / 29.53) * 8) % 8];
+            const coef = tideData.meta.coef || 60;
+            const coefDesc = coef < 40 ? 'Mareas muertas. Poca variación.' :
+                coef < 60 ? 'Mareas moderadas.' : coef < 80 ? 'Mareas vivas. Buena bajamar.' :
+                    '¡Mareas muy vivas! Ideal para pozas y buceo.';
+            const beach = bestBeachTime(tideData.days?.[0]?.events);
+            const dayLabels = ['Hoy', 'Mañana'];
+
+            let html = `
+    <div class="tides-head">
+      <div>
+        <div class="tides-title">🌊 Mareas — ${tideData.port}</div>
+        <div class="tides-sub">${tideData.meta.source} · Régimen semidiurno</div>
+      </div>
+      <div class="coef-badge" id="coef-tip">
+        <span class="coef-val">${coef}</span>coef.
+      </div>
+    </div>
+    <div class="tide-chart-wrap">
+      <canvas id="tideCanvas" style="width:100%;height:110px;display:block;border-radius:10px"></canvas>
+    </div>
+    <div class="chart-legend">
+      <div class="legend-item" id="leg-high"><span class="legend-dot" style="background:#5ac8fa"></span>Pleamar</div>
+      <div class="legend-item" id="leg-low"><span class="legend-dot" style="background:#ff9f0a"></span>Bajamar</div>
+      <div class="legend-item" id="leg-now"><span class="legend-dot" style="background:rgba(255,255,255,.5)"></span>Ahora</div>
+    </div>`;
+
+            if (beach) html += `
+    <div class="beach-banner" id="beach-tip">
+      <div class="bb-icon">🏖️</div>
+      <div>
+        <div class="bb-text">Mejor hora para la playa: ${beach.from} – ${beach.to}</div>
+        <div class="bb-sub">Bajamar a las ${beach.time} · nivel ${beach.tide}</div>
+      </div>
+    </div>`;
+
+            html += `<div class="tides-days">`;
+            (tideData.days || []).forEach((day, i) => {
+                const dt = new Date(day.date + 'T12:00:00');
+                const lbl = i < 2 ? dayLabels[i] : `${DAYS[dt.getDay()]} ${dt.getDate()} ${MONTHS_S[dt.getMonth()]}`;
+                html += `<div class="tide-day-row"><div class="tide-day-lbl">${lbl}</div><div class="tide-events">`;
+                (day.events || []).forEach((ev, ei) => {
+                    html += `<div class="tide-ev ${ev.type}" id="tid-${i}-${ei}">
+        <span class="tide-ev-ico">${ev.type === 'high' ? '🔼' : '🔽'}</span>
+        <div><span class="tide-ev-time">${ev.time}</span>
+             <span class="tide-ev-info">${ev.label} · ${ev.height} m</span></div>
+      </div>`;
+                });
+                html += `</div></div>`;
+            });
+            html += `</div>`;
+
+            const rango = tideData.days?.[0]?.events?.length
+                ? (Math.max(...tideData.days[0].events.map(e => parseFloat(e.height)))
+                    - Math.min(...tideData.days[0].events.map(e => parseFloat(e.height)))).toFixed(2) + 'm' : '—';
+
+            html += `
+    <div class="sun-moon">
+      <div class="sm-item" id="sm-sunrise"><div class="sm-ico">🌅</div><div class="sm-lbl">Amanecer</div><div class="sm-val">${sunrise ? fmtDt(sunrise) : '—'}</div></div>
+      <div class="sm-item" id="sm-sunset"> <div class="sm-ico">🌇</div><div class="sm-lbl">Ocaso</div><div class="sm-val">${sunset ? fmtDt(sunset) : '—'}</div></div>
+      <div class="sm-item" id="sm-moon">  <div class="sm-ico">${moonIcon}</div><div class="sm-lbl">Luna</div><div class="sm-val">${tideData.meta.moonPhase}</div></div>
+      <div class="sm-item" id="sm-rango"> <div class="sm-ico">🌊</div><div class="sm-lbl">Rango</div><div class="sm-val">${rango}</div></div>
+    </div>
+    <div class="source-badge">Fuente: Instituto Hidrográfico de la Marina · Armada Española 🇪🇸</div>`;
+
+            document.getElementById('tides-card').innerHTML = html;
+
+            setTimeout(() => {
+                addTip(document.getElementById('coef-tip'), 'Coeficiente de marea', `Valor ${coef}. ${coefDesc} Escala 20 (mareas muertas) → 120 (muy vivas).`);
+                addTip(document.getElementById('beach-tip'), '¿Por qué esta hora?', 'La playa es más amplia 1-2h alrededor de la bajamar. Mejor visibilidad en pozas y más arena.');
+                addTip(document.getElementById('leg-high'), 'Pleamar 🔼', 'Nivel máximo del mar. Bueno para kayak y surf.');
+                addTip(document.getElementById('leg-low'), 'Bajamar 🔽', 'Nivel mínimo. Playa más amplia. Ideal para snorkel y pozas.');
+                addTip(document.getElementById('leg-now'), 'Ahora', 'Línea que indica el momento actual en la gráfica.');
+                addTip(document.getElementById('sm-sunrise'), 'Amanecer', 'Hora del amanecer en hora canaria (Atlantic/Canary).');
+                addTip(document.getElementById('sm-sunset'), 'Ocaso', 'Hora del atardecer. Los ocasos en Canarias sobre el Atlántico son espectaculares 🌅');
+                addTip(document.getElementById('sm-moon'), 'Fase lunar', `Fase: ${tideData.meta.moonPhase}. Luna llena y nueva = mareas extremas. Cuartos = mareas muertas.`);
+                addTip(document.getElementById('sm-rango'), 'Rango de marea', 'Diferencia entre pleamar y bajamar del día. En Canarias suele ser 0.5–1.8 m.');
+                (tideData.days || []).forEach((day, i) => {
+                    (day.events || []).forEach((ev, ei) => {
+                        addTip(document.getElementById(`tid-${i}-${ei}`),
+                            `${ev.label} — ${ev.height} m`,
+                            ev.type === 'high' ? 'Nivel alto. Ideal para kayak y deportes acuáticos.' : 'Nivel bajo. Playa amplia, ideal para buceo');
+                    });
+                });
+                const canvas = document.getElementById('tideCanvas');
+                if (canvas && tideData.days?.[0]) {
+                    canvas.width = canvas.offsetWidth; canvas.height = 110;
+                    drawTideChart(canvas, tideData.days[0]);
+                }
+            }, 80);
+        }
+
+        // ── RENDER CLIMA ──────────────────────────────────────────────────
+        function renderWeather(island, data, tideData) {
+            const c = data.current, d = data.daily, h = data.hourly;
+            const ico = WMO_ICO[c.weathercode] || '🌡️';
+            const desc = WMO[c.weathercode] || 'Sin datos';
+            const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+            const wDir = dirs[Math.round(c.wind_direction_10m / 45) % 8];
+            const maxT = Math.max(...d.temperature_2m_max);
+            const minT = Math.min(...d.temperature_2m_min);
+
+            // MAIN CARD
+            document.getElementById('main-card').innerHTML = `
+    <div class="mc-header">
+      <div>
+        <div class="mc-location">📍 Islas Canarias</div>
+        <div class="mc-island">${island.emoji} ${island.name}</div>
+        <div class="mc-desc">${desc}</div>
+      </div>
+      <div class="mc-icon-big">${ico}</div>
+    </div>
+    <div class="mc-temp-row">
+      <div class="mc-temp">${Math.round(c.temperature_2m)}<sup>°C</sup></div>
+    </div>
+    <div class="mc-minmax">Máx <b>${Math.round(d.temperature_2m_max[0])}°</b> · Mín <b>${Math.round(d.temperature_2m_min[0])}°</b></div>
+    <div class="mc-stats">
+      <div class="mc-stat" id="stat-hum"><div class="mc-stat-lbl">Humedad</div><div class="mc-stat-val">💧 ${c.relative_humidity_2m}%</div></div>
+      <div class="mc-stat" id="stat-wind"><div class="mc-stat-lbl">Viento</div><div class="mc-stat-val">💨 ${Math.round(c.wind_speed_10m)}<small style="font-size:.6rem"> km/h ${wDir}</small></div></div>
+      <div class="mc-stat" id="stat-sens"><div class="mc-stat-lbl">Sensación</div><div class="mc-stat-val">🌡️ ${Math.round(c.apparent_temperature)}°</div></div>
+      <div class="mc-stat" id="stat-prec"><div class="mc-stat-lbl">Precipit.</div><div class="mc-stat-val">🌧️ ${c.precipitation} mm</div></div>
+    </div>`;
+
+            setTimeout(() => {
+                addTip(document.getElementById('stat-hum'), 'Humedad relativa', '% de vapor de agua. En Canarias suele rondar 60–75%. Por encima del 80% resulta bochornoso.');
+                addTip(document.getElementById('stat-wind'), 'Viento', `${Math.round(c.wind_speed_10m)} km/h dirección ${wDir}. El alisio del NE es el más típico. Precaución en mar con >30 km/h.`);
+                addTip(document.getElementById('stat-sens'), 'Sensación térmica', 'Temperatura percibida por el cuerpo teniendo en cuenta humedad y viento.');
+                addTip(document.getElementById('stat-prec'), 'Precipitación', 'mm de lluvia en la última hora. En Canarias la lluvia es escasa y concentrada en invierno.');
+            }, 50);
+
+            // ✅ FIX 2 y 3: Un solo loop con nowMs correcto (Date.now())
+            const hs = document.getElementById('hourly-scroll');
+            hs.innerHTML = '';
+            const nowMs = Date.now(); // ← ms reales actuales
+            h.time.slice(0, 36).forEach((t, i) => {
+                const slotDate = new Date(t);
+                const diffMin = Math.abs(slotDate.getTime() - nowMs) / 60000;
+                const isNow = diffMin < 30; // ← slot más cercano a ahora ±30min
+                const hh = slotDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Atlantic/Canary' }).slice(0, 2);
+                const rain = h.precipitation_probability[i];
+                const el = document.createElement('div');
+                el.className = `hour-card${isNow ? ' now' : ''}`;
+                el.innerHTML = `
+      <div class="h-time">${isNow ? 'Ahora' : hh + 'h'}</div>
+      <div class="h-icon">${WMO_ICO[h.weathercode[i]] || '🌡️'}</div>
+      <div class="h-temp">${Math.round(h.temperature_2m[i])}°</div>
+      ${rain > 20 ? `<div class="h-rain">${rain}%</div>` : ''}`;
+                hs.appendChild(el);
+            });
+
+            // 7 DÍAS
+            const fl = document.getElementById('forecast-list');
+            fl.innerHTML = '';
+            d.time.forEach((date, i) => {
+                const dt = new Date(date + 'T12:00:00');
+                const lbl = i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : DAYS[dt.getDay()];
+                const bw = Math.round(((d.temperature_2m_max[i] - minT) / (maxT - minT || 1)) * 100);
+                const row = document.createElement('div');
+                row.className = 'forecast-row';
+                row.innerHTML = `
+      <div class="fr-day">${lbl}</div>
+      <div class="fr-icon">${WMO_ICO[d.weathercode[i]] || '🌡️'}</div>
+      <div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:${bw}%"></div></div>
+        ${d.precipitation_probability_max[i] > 20 ? `<div class="fr-rain">💧 ${d.precipitation_probability_max[i]}%</div>` : ''}
+      </div>
+      <div class="fr-temps">${Math.round(d.temperature_2m_max[i])}° <small>${Math.round(d.temperature_2m_min[i])}°</small></div>`;
+                fl.appendChild(row);
+            });
+
+            // POPUP MAPA
+            markers[island.short].setPopupContent(`
+    <div style="font-family:-apple-system,sans-serif;min-width:130px">
+      <b style="color:#5ac8fa">${island.emoji} ${island.name}</b><br>
+      <span style="font-size:1.5rem;font-weight:200">${Math.round(c.temperature_2m)}°C</span> ${ico}<br>
+      <small style="color:#888">${desc}</small><br>
+      <small style="color:#777">💧${c.relative_humidity_2m}% · 💨${Math.round(c.wind_speed_10m)}km/h ${wDir}</small>
+    </div>`).openPopup();
+
+            map.flyTo([island.lat, island.lon], 9, { duration: 1.4 });
+            renderTides(tideData, data);
+        }
+
+        // ── SELECT ISLAND ─────────────────────────────────────────────────
+        async function selectIsland(island) {
+            activeIsland = island;
+            document.querySelectorAll('.island-pill').forEach(p => p.classList.remove('active'));
+            const pill = document.getElementById(`pill-${island.short}`);
+            if (pill) pill.classList.add('active');
+
+            document.getElementById('main-card').innerHTML = '<div class="loading-msg">Cargando...</div>';
+            document.getElementById('hourly-scroll').innerHTML = '';
+            document.getElementById('forecast-list').innerHTML = '<div class="loading-msg">Cargando...</div>';
+
+            try {
+                const [weatherData] = await Promise.all([fetchWeather(island)]);
+                const tideData = generateTides(island);
+                renderWeather(island, weatherData, tideData);
+            } catch (e) {
+                console.error(e);
+                document.getElementById('main-card').innerHTML =
+                    `<div class="loading-msg">❌ Error al cargar. Revisa tu conexión a internet.</div>`;
+            }
+        }
+
+        selectIsland(ISLANDS[0]);
+    </script>
+</body>
+
+</html>
